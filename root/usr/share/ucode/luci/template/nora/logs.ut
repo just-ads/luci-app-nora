@@ -4,14 +4,14 @@
 <script src="{{ resource }}/nora/nora.js?v={{ pkgs_update_time }}"></script>
 
 <div id="nora-logs-view" class="nora-template-view">
-	<h2>{{ _("Nora Logs") }}</h2>
+	<h2 id="nora-logs-title">{{ _("Nora Logs") }}</h2>
 
-	<div class="nora-tabs" role="tablist">
-		<button class="nora-tab-btn" type="button" data-log-type="nora" aria-selected="true">{{ _("Nora Logs") }}</button>
-		<button class="nora-tab-btn" type="button" data-log-type="plugin" aria-selected="false">{{ _("Plugin Logs") }}</button>
+	<div class="nora-tabs" role="tablist" aria-labelledby="nora-logs-title">
+		<button id="nora-log-tab-nora" class="nora-tab-btn" type="button" role="tab" data-log-type="nora" aria-controls="nora-log-panel" aria-selected="true" tabindex="0">{{ _("Nora Logs") }}</button>
+		<button id="nora-log-tab-plugin" class="nora-tab-btn" type="button" role="tab" data-log-type="plugin" aria-controls="nora-log-panel" aria-selected="false" tabindex="-1">{{ _("Plugin Logs") }}</button>
 	</div>
 
-	<div class="nora-card">
+	<div id="nora-log-panel" class="nora-card" role="tabpanel" aria-labelledby="nora-log-tab-nora" tabindex="0">
 		<div class="nora-log-toolbar">
 			<button class="btn cbi-button cbi-button-neutral" type="button" id="nora-log-refresh">{{ _("Refresh") }}</button>
 			<label><input type="checkbox" id="nora-log-auto" checked> {{ _("Auto refresh") }}</label>
@@ -50,6 +50,9 @@ Promise.all([ L.require('rpc'), L.require('ui') ]).then(function(mods) {
 	var meta = document.getElementById('nora-log-meta');
 	var auto = document.getElementById('nora-log-auto');
 	var limit = document.getElementById('nora-log-limit');
+	var tablist = document.querySelector('#nora-logs-view [role="tablist"]');
+	var tabs = tablist.querySelectorAll('[role="tab"]');
+	var panel = document.getElementById('nora-log-panel');
 
 	function levelClass(level) {
 		return 'nora-log-level-' + String(level || 'raw').toLowerCase();
@@ -156,17 +159,40 @@ Promise.all([ L.require('rpc'), L.require('ui') ]).then(function(mods) {
 		timer = window.setInterval(function() { refresh(false); }, 3000);
 	}
 
-	function switchType(type) {
-		activeType = type;
-		document.querySelectorAll('[data-log-type]').forEach(function(btn) {
-			btn.setAttribute('aria-selected', btn.getAttribute('data-log-type') === type ? 'true' : 'false');
+	function setTabStop(tab) {
+		tabs.forEach(function(btn) { btn.tabIndex = btn === tab ? 0 : -1; });
+	}
+
+	function switchType(tab) {
+		activeType = tab.getAttribute('data-log-type');
+		setTabStop(tab);
+		tabs.forEach(function(btn) {
+			btn.setAttribute('aria-selected', btn === tab ? 'true' : 'false');
 		});
+		panel.setAttribute('aria-labelledby', tab.id);
 		output.textContent = '';
 		refresh(true).then(startPolling);
 	}
 
-	document.querySelectorAll('[data-log-type]').forEach(function(btn) {
-		btn.addEventListener('click', function() { switchType(btn.getAttribute('data-log-type')); });
+	tabs.forEach(function(btn, index) {
+		btn.addEventListener('click', function() { switchType(btn); });
+		btn.addEventListener('keydown', function(e) {
+			var next;
+			switch (e.key) {
+			case 'ArrowLeft': next = (index + tabs.length - 1) % tabs.length; break;
+			case 'ArrowRight': next = (index + 1) % tabs.length; break;
+			case 'Home': next = 0; break;
+			case 'End': next = tabs.length - 1; break;
+			default: return;
+			}
+			e.preventDefault();
+			setTabStop(tabs[next]);
+			tabs[next].focus();
+		});
+	});
+	tablist.addEventListener('focusout', function(e) {
+		if (!tablist.contains(e.relatedTarget))
+			setTabStop(tablist.querySelector('[aria-selected="true"]'));
 	});
 	document.getElementById('nora-log-refresh').addEventListener('click', function() { refresh(true); });
 	auto.addEventListener('change', startPolling);
