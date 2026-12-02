@@ -4,6 +4,7 @@
 <script src="{{ resource }}/nora/nora.js?v={{ pkgs_update_time }}"></script>
 
 <div id="nora-registries-view" class="nora-template-view">
+	{% include('nora/config_nav', { active_config_page: 'registries' }) %}
 	<div id="nora-r-spinner" class="spinning">{{ _('Loading Nora…') }}</div>
 	<div id="nora-r-skeleton" style="display:none">
 		<form id="nora-r-form" class="cbi-section-node">

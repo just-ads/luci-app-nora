@@ -3,10 +3,10 @@
 <link id="nora-ui-style" rel="stylesheet" href="{{ resource }}/nora/css/nora.css?v={{ pkgs_update_time }}">
 <script src="{{ resource }}/nora/nora.js?v={{ pkgs_update_time }}"></script>
 
-<div id="nora-plugin-view" class="nora-template-view">
+<div id="nora-plugin-view" class="nora-template-view nora-section-stack">
 	<h2>{{ _("Nora") }}</h2>
 
-	<form id="nora-p-form-global" class="cbi-section-node">
+	<form id="nora-p-form-global" class="nora-card cbi-section-node">
 		<h3>{{ _("Global service settings") }}</h3>
 
 		<div class="cbi-value">
@@ -71,11 +71,11 @@
 			</div>
 		</div>
 		<div class="nora-section-actions">
-		    <button type="button" class="btn cbi-button cbi-button-save" id="nora-btn-save-global">{{ _("Save & Apply") }}</button>
+			<button type="button" class="btn cbi-button cbi-button-apply" id="nora-btn-save-global">{{ _("Save & Apply") }}</button>
 		</div>
 	</form>
 
-	<form id="nora-p-form-auth" class="cbi-section-node">
+	<form id="nora-p-form-auth" class="nora-card cbi-section-node">
 		<h3>{{ _("Authentication settings") }}</h3>
 
 		<div class="cbi-value">
@@ -112,11 +112,11 @@
 			</div>
 		</div>
 		<div class="nora-section-actions">
-		    <button type="button" class="btn cbi-button cbi-button-save" id="nora-btn-save-auth">{{ _("Save & Apply") }}</button>
+			<button type="button" class="btn cbi-button cbi-button-apply" id="nora-btn-save-auth">{{ _("Save & Apply") }}</button>
 		</div>
 	</form>
 
-	<div class="cbi-value nora-htpasswd-row" id="nora-htpasswd-row">
+	<div class="nora-card nora-htpasswd-row" id="nora-htpasswd-row">
 		<p class="nora-note nora-status-warn">{{ _("Default username and password are admin / admin. Replace the default credential immediately after first login.") }}</p>
 		<div class="cbi-value">
 			<label class="cbi-value-title" for="nora-htpasswd-line">{{ _("bcrypt htpasswd line") }}</label>

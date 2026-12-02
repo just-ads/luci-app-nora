@@ -8,21 +8,21 @@
 	<div id="nora-status-skeleton" style="display:none">
 		<div class="cbi-map">
 			<div class="nora-section-stack">
-				<div class="nora-grid">
-					<div class="nora-card"><h3>{{ _("Service status") }}</h3><div class="nora-value" id="nora-s-status">-</div></div>
-					<div class="nora-card"><h3>{{ _("Current version") }}</h3><div class="nora-value" id="nora-s-version">-<button class="btn cbi-button cbi-button-action" type="button" id="nora-btn-install-inline" style="display:none">{{ _("Install") }}</button></div></div>
-					<div class="nora-card" id="nora-ui-card" style="display:none">
-    					<h3>{{ _("Nora UI address") }}</h3>
-    					<div class="nora-value"><a id="nora-link-ui" class="nora-url" href="#" target="_blank" rel="noopener noreferrer">-</a></div>
-				    </div>
-				</div>
 				<div class="nora-card">
-					<h3>{{ _("Service actions") }}</h3>
-					<div class="nora-actions">
-						<button class="btn cbi-button cbi-button-action" type="button" id="nora-btn-install" style="display:none">{{ _("Install") }}</button>
-						<button class="btn cbi-button cbi-button-action" type="button" id="nora-btn-start" style="display:none">{{ _("Start") }}</button>
-						<button class="btn cbi-button cbi-button-negative" type="button" id="nora-btn-stop" style="display:none">{{ _("Stop") }}</button>
+					<h3>{{ _("Service status") }}</h3>
+					<div class="nora-value" id="nora-s-status" role="status">-</div>
+					<div class="nora-actions" role="group" aria-label="{{ _('Service actions') }}">
+						<button class="btn cbi-button cbi-button-positive" type="button" id="nora-btn-install" style="display:none">{{ _("Install") }}</button>
+						<button class="btn cbi-button cbi-button-positive" type="button" id="nora-btn-start" style="display:none">{{ _("Start") }}</button>
 						<button class="btn cbi-button cbi-button-action" type="button" id="nora-btn-restart" style="display:none">{{ _("Restart") }}</button>
+						<button class="btn cbi-button cbi-button-negative" type="button" id="nora-btn-stop" style="display:none">{{ _("Stop") }}</button>
+					</div>
+				</div>
+				<div class="nora-grid">
+					<div class="nora-card"><h3>{{ _("Current version") }}</h3><div class="nora-value" id="nora-s-version">-</div></div>
+					<div class="nora-card" id="nora-ui-card" style="display:none">
+						<h3>{{ _("Nora UI address") }}</h3>
+						<div class="nora-value"><a id="nora-link-ui" class="nora-url" href="#" target="_blank" rel="noopener noreferrer">-</a></div>
 					</div>
 				</div>
 			</div>
@@ -73,7 +73,6 @@ Promise.all([ L.require('rpc'), L.require('ui') ]).then(function(mods) {
 	}
 
 	bindBtn('nora-btn-install', '{{ _("Install") }}', '{{ _("Installing...") }}', function() { return callInstall('latest'); });
-	bindBtn('nora-btn-install-inline', '{{ _("Install") }}', '{{ _("Installing...") }}', function() { return callInstall('latest'); });
 	bindBtn('nora-btn-start', '{{ _("Start") }}', '{{ _("Starting...") }}', callStart);
 	bindBtn('nora-btn-stop', '{{ _("Stop") }}', '{{ _("Stopping...") }}', callStop);
 	bindBtn('nora-btn-restart', '{{ _("Restart") }}', '{{ _("Restarting...") }}', callRestart);
@@ -86,14 +85,7 @@ Promise.all([ L.require('rpc'), L.require('ui') ]).then(function(mods) {
 			elS.className = 'nora-value ' + sc(running ? 'ok' : 'stop');
 
 			var elV = document.getElementById('nora-s-version');
-			var ib = document.getElementById('nora-btn-install-inline');
-			if (installed) {
-				elV.textContent = s.installed_version || '{{ _("Detected but version string is unavailable") }}';
-				if (ib) ib.style.display = 'none';
-			} else {
-				elV.textContent = '';
-				if (ib) ib.style.display = '';
-			}
+			elV.textContent = installed ? (s.installed_version || '{{ _("Detected but version string is unavailable") }}') : '{{ _("Not installed") }}';
 
 			var uiLink = document.getElementById('nora-link-ui');
 			var uiCard = document.getElementById('nora-ui-card');

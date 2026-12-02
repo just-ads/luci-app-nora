@@ -13,9 +13,9 @@
 					<div><div class="nora-meta">{{ _("Current installed version") }}</div><div class="nora-value" id="nora-v-current">-</div></div>
 					<div><div class="nora-meta">{{ _("New version") }}</div><div class="nora-value" id="nora-v-latest">-</div></div>
 				</div>
-				<div class="nora-actions">
-					<button class="btn cbi-button cbi-button-action" type="button" id="nora-btn-install" disabled>{{ _("Install") }}</button>
-					<button class="btn cbi-button cbi-button-action" type="button" id="nora-btn-upgrade" style="display:none">{{ _("Upgrade") }}</button>
+				<div class="nora-section-actions">
+					<button class="btn cbi-button cbi-button-positive" type="button" id="nora-btn-install" disabled>{{ _("Install") }}</button>
+					<button class="btn cbi-button cbi-button-positive" type="button" id="nora-btn-upgrade" style="display:none" disabled>{{ _("Upgrade") }}</button>
 					<button class="btn cbi-button cbi-button-action" type="button" id="nora-btn-upload" disabled>{{ _("Upload Nora binary") }}</button>
 				</div>
 			</div>
@@ -25,30 +25,30 @@
 					<div><div class="nora-meta">{{ _("Current plugin version") }}</div><div class="nora-value" id="nora-plugin-current">-</div></div>
 					<div><div class="nora-meta">{{ _("Latest plugin version") }}</div><div class="nora-value" id="nora-plugin-latest">-</div></div>
 				</div>
-				<div class="nora-actions">
-					<button class="btn cbi-button cbi-button-action" type="button" id="nora-btn-plugin-upgrade" disabled>{{ _("Upgrade") }}</button>
+				<div class="nora-section-actions">
+					<button class="btn cbi-button cbi-button-positive" type="button" id="nora-btn-plugin-upgrade" disabled>{{ _("Upgrade") }}</button>
 				</div>
 			</div>
+
+			<form id="nora-v-form" class="nora-card cbi-section-node">
+				<h3>{{ _("Version settings") }}</h3>
+
+				<div class="cbi-value">
+					<label class="cbi-value-title" for="cfg-architecture">{{ _("Architecture") }}</label>
+					<div class="cbi-value-field">
+						<select id="cfg-architecture" name="cbid.nora.config.architecture" class="cbi-input-select">
+							<option value="auto">{{ _("Auto detect") }}</option>
+							<option value="amd64">amd64</option>
+							<option value="arm64">arm64</option>
+							<option value="armv7">armv7</option>
+						</select>
+					</div>
+				</div>
+				<div class="nora-section-actions">
+					<button type="button" class="btn cbi-button cbi-button-apply" id="nora-btn-save-version">{{ _("Save & Apply") }}</button>
+				</div>
+			</form>
 		</div>
-
-		<form id="nora-v-form" class="cbi-section-node">
-			<h3>{{ _("Version settings") }}</h3>
-
-			<div class="cbi-value">
-				<label class="cbi-value-title" for="cfg-architecture">{{ _("Architecture") }}</label>
-				<div class="cbi-value-field">
-					<select id="cfg-architecture" name="cbid.nora.config.architecture" class="cbi-input-select">
-						<option value="auto">{{ _("Auto detect") }}</option>
-						<option value="amd64">amd64</option>
-						<option value="arm64">arm64</option>
-						<option value="armv7">armv7</option>
-					</select>
-				</div>
-			</div>
-			<div class="nora-section-actions">
-			    <button type="button" class="btn cbi-button cbi-button-save" id="nora-btn-save-version">{{ _("Save & Apply") }}</button>
-			</div>
-		</form>
 	</div>
 </div>
 
@@ -75,15 +75,26 @@ Promise.all([ L.require('rpc'), L.require('ui') ]).then(function(mods) {
 	function bindBtn(id, label, busy, handler) {
 		var btn = document.getElementById(id);
 		if (!btn) return;
-		btn.disabled = false;
 		btn.addEventListener('click', function(ev) {
+			var succeeded = false;
 			btn.disabled = true; btn.textContent = busy;
-			Promise.resolve(handler(ev)).then(function(r) {
-				Nora.notify(ui, (r && (r.message || r.error || r.detected_version || r.version)) || label);
+			Promise.resolve().then(function() { return handler(ev); }).then(function(r) {
+				if (actionFailed(r))
+					throw new Error(r.error || r.message || label);
+
+				succeeded = true;
+				Nora.notify(ui, (r && (r.message || r.detected_version || r.version)) || label);
 				return refreshSummary();
-			}).catch(function(e) { Nora.notify(ui, String(e), 'danger'); })
+			}).catch(function(e) {
+				if (!succeeded) btn.disabled = false;
+				Nora.notify(ui, String(e), 'danger');
+			})
 			.finally(function() { btn.textContent = label; });
 		});
+	}
+
+	function actionFailed(r) {
+		return r && (r.success === false || r.error);
 	}
 
 	function normalizedVersion(v) {
@@ -97,7 +108,8 @@ Promise.all([ L.require('rpc'), L.require('ui') ]).then(function(mods) {
 	}
 
 	function pluginUpgrade() {
-		return callPluginUpgrade().then(function() {
+		return callPluginUpgrade().then(function(r) {
+			if (actionFailed(r)) return r;
 			setTimeout(function() { window.location.reload(); }, 2500);
 			return { message: '{{ _("Plugin upgrade completed; reloading page to reconnect...") }}' };
 		});
@@ -105,9 +117,7 @@ Promise.all([ L.require('rpc'), L.require('ui') ]).then(function(mods) {
 
 	bindBtn('nora-btn-install', '{{ _("Install") }}', '{{ _("Installing...") }}', function() { return callInstall('latest'); });
 	bindBtn('nora-btn-upgrade', '{{ _("Upgrade") }}', '{{ _("Upgrading...") }}', function() { return callUpgrade(); });
-	document.getElementById('nora-btn-upgrade').disabled = true;
 	bindBtn('nora-btn-plugin-upgrade', '{{ _("Upgrade") }}', '{{ _("Upgrading...") }}', pluginUpgrade);
-	document.getElementById('nora-btn-plugin-upgrade').disabled = true;
 	bindBtn('nora-btn-upload', '{{ _("Upload Nora binary") }}', '{{ _("Uploading...") }}', function(ev) {
 		var p = '/tmp/nora-upload-' + Date.now();
 		return ui.uploadFile(p, ev && ev.target, '{{ _("If this upload fails with Error: 0, the LuCI/uhttpd request size limit likely rejected the binary before Nora received it.") }}')
@@ -151,16 +161,18 @@ Promise.all([ L.require('rpc'), L.require('ui') ]).then(function(mods) {
 			var archEl = document.querySelector('#nora-v-form [name="cbid.nora.config.architecture"]');
 			if (archEl) archEl.value = s.architecture || 'auto';
 			document.getElementById('nora-plugin-current').textContent = ps.current_version || '{{ _("Unavailable") }}';
-			L.resolveDefault(callLatestVersion(), {}).then(function(latest) {
-				var lv = latest && latest.latest_version;
-				latestEl.textContent = lv || '{{ _("Unavailable") }}';
-				document.getElementById('nora-btn-upgrade').disabled = !(inst && hasUpgrade(s.installed_version, lv));
-			});
-			L.resolveDefault(callPluginLatestVersion(), {}).then(function(latest) {
-				var pv = latest && (latest.package_version || latest.latest_version);
-				pluginLatestEl.textContent = pv || '{{ _("Unavailable") }}';
-				document.getElementById('nora-btn-plugin-upgrade').disabled = !(latest && latest.ipk_url && latest.sha256_url && latest.upgrade_available);
-			});
+			return Promise.all([
+				L.resolveDefault(callLatestVersion(), {}).then(function(latest) {
+					var lv = latest && latest.latest_version;
+					latestEl.textContent = lv || '{{ _("Unavailable") }}';
+					document.getElementById('nora-btn-upgrade').disabled = !(inst && hasUpgrade(s.installed_version, lv));
+				}),
+				L.resolveDefault(callPluginLatestVersion(), {}).then(function(latest) {
+					var pv = latest && (latest.package_version || latest.latest_version);
+					pluginLatestEl.textContent = pv || '{{ _("Unavailable") }}';
+					document.getElementById('nora-btn-plugin-upgrade').disabled = !(latest && latest.ipk_url && latest.sha256_url && latest.upgrade_available);
+				})
+			]);
 		});
 	}
 

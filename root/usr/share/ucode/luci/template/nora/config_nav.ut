@@ -1,0 +1,4 @@
+<nav class="nora-subtabs" aria-label="{{ _('Nora Configuration') }}">
+	<a class="nora-tab-btn" href="{{ dispatcher.build_url('admin', 'services', 'nora', 'config', 'registries') }}"{% if (active_config_page == 'registries'): %} aria-current="page"{% endif %}>{{ _('Npm Registry') }}</a>
+	<a class="nora-tab-btn" href="{{ dispatcher.build_url('admin', 'services', 'nora', 'config', 'config_management') }}"{% if (active_config_page == 'config_management'): %} aria-current="page"{% endif %}>{{ _('Configuration management') }}</a>
+</nav>

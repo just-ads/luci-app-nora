@@ -1,4 +1,13 @@
-.nora-tabs {
+.nora-template-view {
+    --nora-border: var(--border-color-medium, var(--border-strong, #8886));
+    --nora-surface: var(--background-color-medium, var(--surface-panel, var(--background-color-primary, transparent)));
+    --nora-inset: var(--background-color-high, var(--surface-inset, var(--background-color-primary, transparent)));
+    --nora-accent: var(--primary-color-high, var(--link-color, var(--primary, currentColor)));
+    --nora-muted: var(--text-color-secondary, var(--muted-text, inherit));
+}
+
+.nora-tabs,
+.nora-subtabs {
     display: flex;
     gap: 0.5rem;
     overflow-x: auto;
@@ -8,12 +17,16 @@
 }
 
 .nora-subtabs {
-    display: flex;
-    gap: 0.5rem;
-    overflow-x: auto;
-    padding-bottom: 0.25rem;
     margin: 0 0 0.75rem 0;
-    scrollbar-width: thin;
+}
+
+/* The config pages render their own second row; keep LuCI's primary tabs. */
+body:is(
+    [data-page="admin-services-nora-config"],
+    [data-page="admin-services-nora-config-registries"],
+    [data-page="admin-services-nora-config-config_management"]
+) #tabmenu > :is(.tabs, .cbi-tabmenu) + :is(.tabs, .cbi-tabmenu) {
+    display: none;
 }
 
 .nora-tab-btn {
@@ -22,9 +35,9 @@
     justify-content: center;
     min-height: 44px;
     padding: 0.625rem 1rem;
-    border: 1px solid var(--border-color-medium, #c9d0d6);
+    border: 1px solid var(--nora-border);
     border-radius: 6px;
-    background: var(--background-color-primary, #fff);
+    background: var(--background-color-high, var(--surface-panel, var(--background-color-primary, transparent)));
     color: inherit;
     cursor: pointer;
     white-space: nowrap;
@@ -32,12 +45,19 @@
 }
 
 .nora-tab-btn:hover {
-    border-color: var(--primary, #4a90e2);
+    border-color: var(--nora-accent);
 }
 
-.nora-tab-btn[aria-selected="true"] {
-    border-color: var(--primary, #4a90e2);
+.nora-tab-btn[aria-selected="true"],
+.nora-tab-btn[aria-current="page"] {
+    border-color: var(--nora-accent);
+    box-shadow: inset 0 -2px var(--nora-accent);
     font-weight: 600;
+}
+
+.nora-tab-btn:focus-visible {
+    outline: 2px solid var(--focus-ring, var(--nora-accent));
+    outline-offset: -3px;
 }
 
 .nora-panel[hidden] {
@@ -46,14 +66,15 @@
 
 .nora-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
     gap: 1rem;
 }
 
 .nora-card {
-    border: 1px solid var(--border-color-medium, #c9d0d6);
+    min-width: 0;
+    border: 1px solid var(--nora-border);
     border-radius: 8px;
-    background: var(--background-color-primary, #fff);
+    background: var(--nora-surface);
     padding: 1rem;
 }
 
@@ -73,20 +94,34 @@
 }
 
 .nora-meta {
-    color: var(--text-color-secondary, #666);
+    color: var(--nora-muted);
     margin-top: 0.375rem;
 }
 
-.nora-status-ok {
-    color: #2d7d46;
+.nora-status-ok,
+.nora-log-level-info {
+    --nora-tone: var(--success-color-high, var(--strength-strong-text, #2d7d46));
 }
 
-.nora-status-warn {
-    color: #b06a00;
+.nora-status-warn,
+.nora-log-level-warn {
+    --nora-tone: var(--warn-color-high, var(--warning-heading-color, #b06a00));
 }
 
-.nora-status-stop {
-    color: #b03030;
+.nora-status-stop,
+.nora-log-level-error,
+.nora-log-level-fatal {
+    --nora-tone: var(--error-color-high, var(--danger, #b03030));
+}
+
+.nora-status-ok,
+.nora-status-warn,
+.nora-status-stop,
+.nora-log-level-info,
+.nora-log-level-warn,
+.nora-log-level-error,
+.nora-log-level-fatal {
+    color: color-mix(in srgb, var(--nora-tone) 35%, currentColor);
 }
 
 .nora-actions {
@@ -103,13 +138,18 @@
 
 .nora-section-actions {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
     gap: 0.75rem;
 }
 
+#nora-version-view .nora-section-actions {
+    margin-top: 0.75rem;
+}
+
 .nora-note {
     margin: 0.5rem 0 1rem 0;
-    color: var(--text-color-secondary, #666);
+    color: var(--nora-muted);
 }
 
 .nora-inline-field {
@@ -158,9 +198,9 @@
     max-height: 48rem;
     overflow: auto;
     padding: 0.75rem;
-    border: 1px solid var(--border-color-medium, #c9d0d6);
+    border: 1px solid var(--nora-border);
     border-radius: 8px;
-    background: var(--background-color-primary, #fff);
+    background: var(--nora-inset);
     font-family:
         ui-monospace,
         SFMono-Regular,
@@ -177,22 +217,9 @@
     padding: 0.125rem 0;
 }
 
-.nora-log-level-error,
-.nora-log-level-fatal {
-    color: #b03030;
-}
-
-.nora-log-level-warn {
-    color: #b06a00;
-}
-
-.nora-log-level-info {
-    color: #2d7d46;
-}
-
 .nora-log-level-debug,
 .nora-log-level-trace {
-    color: var(--text-color-secondary, #666);
+    color: var(--nora-muted);
 }
 
 .nora-map-footer {
@@ -200,6 +227,19 @@
 }
 
 @media (max-width: 640px) {
+    .nora-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .nora-log-toolbar > * {
+        flex-basis: 100%;
+    }
+
+    .nora-log-viewer {
+        min-height: 12rem;
+        max-height: 55vh;
+    }
+
     .nora-inline-field {
         align-items: stretch;
     }
