@@ -235,11 +235,33 @@ validate_url_or_empty() {
 	printf '%s' "$url" | grep -Eq '^[^[:space:]<>"]+$'
 }
 
-github_latest_release() {
-	local repository="$1"
+openclash_http_proxy() {
+	local port
 
-	command -v wget >/dev/null 2>&1 || return 1
-	wget -q -O - "https://api.github.com/repos/$repository/releases/latest" 2>/dev/null
+	[ "$(uci -q get openclash.config.enable)" = '1' ] || return 1
+	pidof clash >/dev/null 2>&1 || return 1
+	port="$(uci -q get openclash.config.http_port)"
+	if ! validate_port "$port"; then
+		port="$(uci -q get openclash.config.mixed_port)"
+		validate_port "$port" || return 1
+	fi
+	printf 'http://127.0.0.1:%s' "$port"
+}
+
+github_fetch() {
+	local url="$1" destination="$2" proxy
+
+	if proxy="$(openclash_http_proxy)"; then
+		# OpenWrt's uclient-fetch does not tunnel HTTPS using HTTP CONNECT.
+		curl -q --fail --location --silent --show-error --connect-timeout 30 \
+			--proxy "$proxy" --noproxy '' --output "$destination" "$url"
+	else
+		wget -q -O "$destination" "$url"
+	fi
+}
+
+github_latest_release() {
+	github_fetch "https://api.github.com/repos/$1/releases/latest" - 2>/dev/null
 }
 
 github_release_tag_from_json() {
@@ -926,7 +948,7 @@ download_nora_binary_asset() {
 	local url="$1" destination="$2"
 
 	rm -f "$destination"
-	wget -q -O "$destination" "$url" || fail "download failed"
+	github_fetch "$url" "$destination" || fail "download failed"
 	[ -s "$destination" ] || fail "downloaded file is empty"
 }
 
@@ -956,7 +978,6 @@ download_nora_binary() {
 
 	config_load_nora_binary_values
 	mkdir -p "$CFG_INSTALL_DIR/bin" || fail "failed to create binary directory"
-	require_command wget
 	validate_version "$target_version" || fail "invalid install version"
 
 	binary="$CFG_INSTALL_DIR/bin/nora"
@@ -1334,7 +1355,6 @@ collect_plugin_status() {
 plugin_upgrade() {
 	local release_json latest_version package_version i18n_package_version ipk_url sha256_url i18n_ipk_url i18n_sha256_url ipk_name sha256_name i18n_ipk_name i18n_sha256_name tmp_ipk tmp_sha tmp_i18n_ipk tmp_i18n_sha expected actual expected_i18n actual_i18n install_output
 
-	require_command wget
 	require_command opkg
 	require_command sha256sum
 	plugin_log INFO plugin-upgrade "checking latest plugin release"
@@ -1379,15 +1399,15 @@ plugin_upgrade() {
 	fi
 	rm -f "$tmp_ipk" "$tmp_sha" "$tmp_i18n_ipk" "$tmp_i18n_sha"
 	plugin_log INFO plugin-upgrade "downloading plugin version=$latest_version ipk=$ipk_name"
-	wget -q -O "$tmp_ipk" "$ipk_url" || fail "plugin ipk download failed"
+	github_fetch "$ipk_url" "$tmp_ipk" || fail "plugin ipk download failed"
 	[ -s "$tmp_ipk" ] || fail "downloaded plugin ipk is empty"
-	wget -q -O "$tmp_sha" "$sha256_url" || fail "plugin sha256 download failed"
+	github_fetch "$sha256_url" "$tmp_sha" || fail "plugin sha256 download failed"
 	[ -s "$tmp_sha" ] || fail "downloaded plugin sha256 is empty"
 	if [ -n "$tmp_i18n_ipk" ]; then
 		plugin_log INFO plugin-upgrade "downloading plugin i18n version=$latest_version ipk=$i18n_ipk_name"
-		wget -q -O "$tmp_i18n_ipk" "$i18n_ipk_url" || fail "plugin i18n ipk download failed"
+		github_fetch "$i18n_ipk_url" "$tmp_i18n_ipk" || fail "plugin i18n ipk download failed"
 		[ -s "$tmp_i18n_ipk" ] || fail "downloaded plugin i18n ipk is empty"
-		wget -q -O "$tmp_i18n_sha" "$i18n_sha256_url" || fail "plugin i18n sha256 download failed"
+		github_fetch "$i18n_sha256_url" "$tmp_i18n_sha" || fail "plugin i18n sha256 download failed"
 		[ -s "$tmp_i18n_sha" ] || fail "downloaded plugin i18n sha256 is empty"
 	fi
 	expected="$(sed -n 's/^\([A-Fa-f0-9]\{64\}\).*/\1/p' "$tmp_sha" | sed -n '1p')"
