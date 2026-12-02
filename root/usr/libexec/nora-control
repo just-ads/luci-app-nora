@@ -972,9 +972,19 @@ install_nora_binary_candidate() {
 	}
 }
 
+nora_service_action_after_install() {
+	local binary="$1"
+
+	if detect_running "$binary"; then
+		printf '%s' restart
+	elif [ ! -x "$binary" ]; then
+		printf '%s' start
+	fi
+}
+
 download_nora_binary() {
 	local target_version="$1"
-	local tag url tmp target_tmp binary version_output
+	local tag url tmp target_tmp binary version_output service_change
 
 	config_load_nora_binary_values
 	mkdir -p "$CFG_INSTALL_DIR/bin" || fail "failed to create binary directory"
@@ -988,10 +998,12 @@ download_nora_binary() {
 	tmp="/tmp/nora-download.$$"
 	target_tmp="$CFG_INSTALL_DIR/bin/.nora.new.$$"
 	download_nora_binary_asset "$url" "$tmp"
+	service_change="$(nora_service_action_after_install "$binary")"
 	install_nora_binary_candidate "$tmp" "$target_tmp" "failed to stage binary" "downloaded binary failed basic execution check"
 	version_output="$NORA_BINARY_DETECTED_VERSION"
 	rm -f "$tmp"
 	plugin_log INFO "$2" "installed Nora binary version=$tag arch=$CFG_RESOLVED_ARCH detected_version=$version_output path=$binary"
+	[ -z "$service_change" ] || run_service_action "$service_change"
 
 	json_init
 	json_add_boolean success 1
@@ -1006,7 +1018,7 @@ download_nora_binary() {
 
 upload_nora_binary() {
 	local upload_path="$1"
-	local target_tmp binary version_output
+	local target_tmp binary version_output service_change
 
 	config_load_nora_binary_values
 	validate_upload_path "$upload_path" || fail "invalid upload path"
@@ -1016,10 +1028,12 @@ upload_nora_binary() {
 
 	binary="$CFG_INSTALL_DIR/bin/nora"
 	target_tmp="$CFG_INSTALL_DIR/bin/.nora.upload.$$"
+	service_change="$(nora_service_action_after_install "$binary")"
 	install_nora_binary_candidate "$upload_path" "$target_tmp" "failed to stage uploaded binary" "uploaded binary failed basic execution check"
 	version_output="$NORA_BINARY_DETECTED_VERSION"
 	rm -f "$upload_path"
 	plugin_log INFO upload-binary "installed uploaded Nora binary detected_version=$version_output path=$binary"
+	[ -z "$service_change" ] || run_service_action "$service_change"
 
 	json_init
 	json_add_boolean success 1
@@ -1029,7 +1043,7 @@ upload_nora_binary() {
 	json_dump
 }
 
-service_action() {
+run_service_action() {
 	local action="$1"
 	local binary
 
@@ -1066,8 +1080,11 @@ service_action() {
 			firewall_delete >/dev/null 2>&1 || fail "service stopped but failed to remove firewall rule"
 			;;
 	esac
+}
 
-	ok_message "$action" "$action ok"
+service_action() {
+	run_service_action "$1"
+	ok_message "$1" "$1 ok"
 }
 
 service_boot_enabled() {
